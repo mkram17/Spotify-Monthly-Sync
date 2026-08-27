@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 .env
+
+# spotipy writes cached tokens here if a cache handler is ever configured
+.cache

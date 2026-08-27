@@ -1,5 +1,6 @@
-"""Daily sync: add recently liked songs to the current month's playlist."""
+"""Daily sync: file recently liked songs into the playlist for the month they were liked."""
 
+from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 
 from spotify_common import (
@@ -43,25 +44,57 @@ def create_playlist(sp, name):
     return playlist["id"]
 
 
-def sync_liked_songs(sp, playlists):
-    """Add recently liked songs to the current month's playlist, creating it if needed."""
-    recently_liked = get_recent_liked_songs(sp, since_days=3)
-    print(f"Found {len(recently_liked)} recently liked song(s)")
+def group_by_month(songs):
+    """Group songs into {(year, month): [song, ...]} using local `added_at`.
 
-    playlist_name = playlist_name_for_month(datetime.now(LOCAL_TZ))
+    The lookback window is wider than the run interval, so it regularly spans a
+    month boundary: a song liked at 11pm on the 31st is picked up by a run that
+    happens the next month, and belongs in the earlier month's playlist.
+    """
+    by_month = defaultdict(list)
+    for song in songs:
+        local = song["added_at"].astimezone(LOCAL_TZ)
+        by_month[(local.year, local.month)].append(song)
+    return by_month
+
+
+def sync_month(sp, playlists, playlist_name, songs):
+    """Add `songs` to `playlist_name`, creating the playlist if needed."""
     playlist_id = playlists.get(playlist_name)
     if playlist_id is None:
         print(f"Creating playlist: {playlist_name}")
         playlist_id = create_playlist(sp, playlist_name)
         playlists[playlist_name] = playlist_id
+        existing_uris = set()
+    else:
+        existing_uris = set(get_playlist_track_uris(sp, playlist_id))
 
-    existing_uris = set(get_playlist_track_uris(sp, playlist_id))
-    new_uris = [s["uri"] for s in recently_liked if s["uri"] not in existing_uris]
+    new_uris = []
+    for song in songs:
+        if song["uri"] not in existing_uris:
+            existing_uris.add(song["uri"])
+            new_uris.append(song["uri"])
+
     if new_uris:
         add_tracks(sp, playlist_id, new_uris)
         print(f"Added {len(new_uris)} track(s) to '{playlist_name}'")
     else:
+        print(f"'{playlist_name}' is already up to date")
+
+
+def sync_liked_songs(sp, playlists):
+    """File recently liked songs into the playlist for the month they were liked."""
+    recently_liked = get_recent_liked_songs(sp, since_days=3)
+    print(f"Found {len(recently_liked)} recently liked song(s)")
+
+    by_month = group_by_month(recently_liked)
+    if not by_month:
         print("No recently liked songs to sync.")
+        return
+
+    for year, month in sorted(by_month):
+        playlist_name = playlist_name_for_month(datetime(year, month, 1))
+        sync_month(sp, playlists, playlist_name, by_month[(year, month)])
 
 
 def main():
