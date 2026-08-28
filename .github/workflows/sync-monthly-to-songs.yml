@@ -5,7 +5,14 @@ on:
     # Days 28-31 at 23:00 UTC (evening in America/New_York). The script itself
     # only acts on the actual last day of the month; other days are a no-op.
     - cron: "0 23 28-31 * *"
+    # The 1st at 12:00 UTC, after the day's liked-songs syncs have run, to sweep
+    # up anything liked in the final hours of the month that the last-day run
+    # was too early to see. The copy skips tracks already in Songs.
+    - cron: "0 12 1 * *"
   workflow_dispatch:          # Lets you trigger it manually from GitHub
+
+permissions:
+  contents: read
 
 jobs:
   sync:
@@ -13,10 +20,10 @@ jobs:
 
     steps:
       - name: Check out repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 

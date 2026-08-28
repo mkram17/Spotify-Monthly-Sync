@@ -50,7 +50,9 @@ class _Handler(BaseHTTPRequestHandler):
 print("\nOpening browser for Spotify login...")
 print(f"If the browser doesn't open automatically, click this link:\n{auth_url}\n")
 webbrowser.open(auth_url)
-HTTPServer(("localhost", 8888), _Handler).handle_request()
+# Bind the exact host the redirect URI names -- "localhost" can resolve to
+# ::1 first, in which case the browser never reaches this server.
+HTTPServer(("127.0.0.1", 8888), _Handler).handle_request()
 
 if not auth_code:
     raise SystemExit("Failed to get the authorization code.")

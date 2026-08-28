@@ -1,10 +1,19 @@
+"""Remove duplicate tracks from a playlist, keeping the first occurrence.
+
+    python dedupe_playlist.py              # this month's playlist
+    python dedupe_playlist.py "May '26"    # a specific playlist
+"""
+
+import sys
+from datetime import datetime
+
 from spotify_common import (
+    LOCAL_TZ,
     create_spotify_client,
     get_playlist_tracks,
     get_user_playlists,
+    playlist_name_for_month,
 )
-
-TARGET_PLAYLIST = "May '26"
 
 
 def find_duplicate_positions(tracks):
@@ -34,18 +43,27 @@ def remove_positions(sp, playlist_id, duplicates):
         )
 
 
+def target_playlist(argv):
+    """The playlist named on the command line, else this month's."""
+    if len(argv) > 1:
+        return argv[1]
+    return playlist_name_for_month(datetime.now(LOCAL_TZ))
+
+
 def main():
+    target = target_playlist(sys.argv)
+
     sp = create_spotify_client()
     user = sp.current_user()
     print(f"Logged in as: {user.get('display_name', user['id'])}")
 
-    playlist_id = get_user_playlists(sp, user["id"]).get(TARGET_PLAYLIST)
+    playlist_id = get_user_playlists(sp, user["id"]).get(target)
     if not playlist_id:
-        print(f"Playlist '{TARGET_PLAYLIST}' not found.")
+        print(f"Playlist '{target}' not found.")
         return
 
     tracks = get_playlist_tracks(sp, playlist_id)
-    print(f"Playlist '{TARGET_PLAYLIST}' has {len(tracks)} track(s).")
+    print(f"Playlist '{target}' has {len(tracks)} track(s).")
 
     duplicates = find_duplicate_positions(tracks)
     if not duplicates:
