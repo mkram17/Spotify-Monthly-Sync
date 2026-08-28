@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+from spotify_common import LOCAL_TZ
+
 
 def frozen_datetime(moment):
     """Return a datetime subclass whose now() always reports `moment`.
@@ -16,3 +18,8 @@ def frozen_datetime(moment):
             return moment.astimezone(tz) if tz else moment.replace(tzinfo=None)
 
     return _Frozen
+
+
+def at(text):
+    """Parse an ISO timestamp into the project's local timezone."""
+    return datetime.fromisoformat(text).astimezone(LOCAL_TZ)

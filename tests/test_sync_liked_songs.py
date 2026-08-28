@@ -1,21 +1,16 @@
 import unittest
-from datetime import datetime
 from unittest import mock
 
 import sync_liked_songs
-from spotify_common import LOCAL_TZ, get_user_playlists
+from spotify_common import get_user_playlists
 from tests.fake_spotify import FakeSpotify
-from tests.helpers import frozen_datetime
+from tests.helpers import at, frozen_datetime
 
 
 def run_sync(sp, now):
     """Run the daily sync with the clock pinned to `now` (a LOCAL_TZ datetime)."""
     with mock.patch.object(sync_liked_songs, "datetime", frozen_datetime(now)):
         sync_liked_songs.sync_liked_songs(sp, get_user_playlists(sp, sp.user["id"]))
-
-
-def at(text):
-    return datetime.fromisoformat(text).astimezone(LOCAL_TZ)
 
 
 class RecentLikedSongTests(unittest.TestCase):

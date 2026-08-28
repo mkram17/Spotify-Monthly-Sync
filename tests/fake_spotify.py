@@ -50,12 +50,6 @@ class FakeSpotify:
         # The real API returns saved tracks newest-first.
         self.saved_tracks.sort(key=lambda s: s["added_at"], reverse=True)
 
-    def playlist_id(self, name):
-        for pl in self.playlists.values():
-            if pl["name"] == name:
-                return pl["id"]
-        raise KeyError(name)
-
     def uris_in(self, name):
         for pl in self.playlists.values():
             if pl["name"] == name:

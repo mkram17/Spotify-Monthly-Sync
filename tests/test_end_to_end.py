@@ -78,15 +78,12 @@ class MonthBoundaryEndToEnd(unittest.TestCase):
         start = datetime(2026, 8, 10, tzinfo=timezone.utc)
         end = datetime(2026, 10, 2, tzinfo=timezone.utc)
 
+        pending = {uri: datetime.fromisoformat(ts) for uri, ts in likes.items()}
         with mock.patch("builtins.print"):  # keep the replay quiet
             for moment, kind in cron_firings(start, end):
                 # A song becomes visible to the API the instant it is liked.
-                for uri, liked_at in likes.items():
-                    when = datetime.fromisoformat(liked_at)
-                    if when <= moment and not any(
-                        s["track"]["uri"] == uri for s in sp.saved_tracks
-                    ):
-                        sp.like(uri, when)
+                for uri in [u for u, when in pending.items() if when <= moment]:
+                    sp.like(uri, pending.pop(uri))
                 run_workflow(sp, kind, moment)
 
         for uri, month in expected_month.items():

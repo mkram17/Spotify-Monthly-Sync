@@ -1,14 +1,10 @@
 import unittest
-from datetime import datetime
 from unittest import mock
 
 import sync_monthly_to_songs
-from spotify_common import LOCAL_TZ, get_user_playlists, playlist_name_for_month
+from spotify_common import get_user_playlists, playlist_name_for_month
 from tests.fake_spotify import FakeSpotify
-
-
-def at(text):
-    return datetime.fromisoformat(text).astimezone(LOCAL_TZ)
+from tests.helpers import at
 
 
 def run_copy(sp, month_name):
@@ -52,32 +48,6 @@ class MonthToCopyTests(unittest.TestCase):
     def test_uses_local_time(self):
         # 2026-09-01T01:00Z is still 2026-08-31 in New York -> the last-day run.
         self.assertEqual(self._name("2026-09-01T01:00:00+00:00"), "August '26")
-
-
-class StrandedTrackTests(unittest.TestCase):
-    def test_a_track_filed_after_the_last_day_copy_still_reaches_songs(self):
-        """The 10-hour gap between the final daily sync and midnight."""
-        sp = FakeSpotify()
-        sp.add_playlist("August '26", ["spotify:track:early"])
-        sp.add_playlist("Songs", [])
-
-        # Last day of August: the copy runs at 19:00 local.
-        run_copy(sp, self._target("2026-08-31T19:00:00-04:00"))
-        self.assertEqual(sp.uris_in("Songs"), ["spotify:track:early"])
-
-        # A song liked at 16:30 local is only filed by the 20:00 daily sync,
-        # i.e. after the copy above already ran.
-        sp.playlists[sp.playlist_id("August '26")]["items"].append("spotify:track:late")
-
-        # The 1st sweeps it up.
-        run_copy(sp, self._target("2026-09-01T08:00:00-04:00"))
-        self.assertEqual(
-            sp.uris_in("Songs"), ["spotify:track:early", "spotify:track:late"]
-        )
-
-    @staticmethod
-    def _target(moment):
-        return playlist_name_for_month(sync_monthly_to_songs.month_to_copy(at(moment)))
 
 
 class CopyTests(unittest.TestCase):

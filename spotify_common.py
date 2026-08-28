@@ -88,17 +88,8 @@ def get_user_playlists(sp, user_id):
 # "item"; the older /tracks endpoint used "track". spotipy has moved between
 # the two, and reading the wrong key makes every playlist look empty -- which
 # silently defeats the duplicate check and fills playlists with repeats.
-# Accept either, and treat an unrecognized shape as an error rather than "empty".
+# Accept either, and refuse to guess if neither key is there.
 _TRACK_KEYS = ("item", "track")
-_UNKNOWN_SHAPE = object()
-
-
-def _extract_track(item):
-    """Return the track object inside a playlist item, or _UNKNOWN_SHAPE."""
-    for key in _TRACK_KEYS:
-        if key in item:
-            return item[key]
-    return _UNKNOWN_SHAPE
 
 
 def get_playlist_tracks(sp, playlist_id):
@@ -108,21 +99,17 @@ def get_playlist_tracks(sp, playlist_id):
     valid for Spotify's position-based remove endpoint.
     """
     tracks = []
-    unrecognized = None
     for position, item in enumerate(iter_all_items(sp, sp.playlist_items(playlist_id))):
-        track = _extract_track(item)
-        if track is _UNKNOWN_SHAPE:
-            unrecognized = sorted(item)
-            continue
+        key = next((k for k in _TRACK_KEYS if k in item), None)
+        if key is None:
+            raise RuntimeError(
+                f"Playlist items carry none of {_TRACK_KEYS} (saw: "
+                f"{', '.join(sorted(item)) or 'no keys'}). Refusing to treat the "
+                "playlist as empty, which would add duplicates."
+            )
+        track = item[key]
         if track and track.get("uri"):
             tracks.append({"uri": track["uri"], "position": position})
-
-    if unrecognized is not None:
-        raise RuntimeError(
-            f"Playlist items no longer carry a {' or '.join(_TRACK_KEYS)} key "
-            f"(saw: {', '.join(unrecognized) or 'no keys'}). Refusing to treat "
-            "the playlist as empty, which would add duplicates."
-        )
     return tracks
 
 

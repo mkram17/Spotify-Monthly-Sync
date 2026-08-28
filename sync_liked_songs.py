@@ -69,11 +69,7 @@ def sync_month(sp, playlists, playlist_name, songs):
     else:
         existing_uris = set(get_playlist_track_uris(sp, playlist_id))
 
-    new_uris = []
-    for song in songs:
-        if song["uri"] not in existing_uris:
-            existing_uris.add(song["uri"])
-            new_uris.append(song["uri"])
+    new_uris = [s["uri"] for s in songs if s["uri"] not in existing_uris]
 
     if new_uris:
         add_tracks(sp, playlist_id, new_uris)
